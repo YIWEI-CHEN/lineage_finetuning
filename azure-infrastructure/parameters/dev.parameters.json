@@ -1,0 +1,27 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "resourceGroupName": {
+      "value": "rg-glm45-training-dev"
+    },
+    "location": {
+      "value": "East US"
+    },
+    "environmentName": {
+      "value": "dev"
+    },
+    "computeInstanceCount": {
+      "value": 5
+    },
+    "vmSize": {
+      "value": "Standard_ND96amsr_A100_v4"
+    },
+    "adminUsername": {
+      "value": "azureuser"
+    },
+    "sshPublicKey": {
+      "value": "${SSH_PUBLIC_KEY}"
+    }
+  }
+}

@@ -1,0 +1,59 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/Azure/azure-dev/main/schemas/v1.0/azure.yaml.json
+
+name: glm45-air-training
+metadata:
+  template: glm45-air-training@0.0.1-beta
+services: {}
+
+infra:
+  provider: bicep
+  path: azure-infrastructure
+
+pipeline:
+  provider: github
+
+hooks:
+  predeploy:
+    windows:
+      shell: pwsh
+      run: |
+        Write-Host "Pre-deployment validation for GLM-4.5 Air training infrastructure"
+        # Validate SSH key exists
+        if (-not (Test-Path $env:SSH_PUBLIC_KEY_PATH)) {
+          Write-Error "SSH public key not found at $env:SSH_PUBLIC_KEY_PATH"
+          exit 1
+        }
+        Write-Host "SSH key validation passed"
+    posix:
+      shell: sh
+      run: |
+        echo "Pre-deployment validation for GLM-4.5 Air training infrastructure"
+        # Validate SSH key exists
+        if [ ! -f "$SSH_PUBLIC_KEY_PATH" ]; then
+          echo "Error: SSH public key not found at $SSH_PUBLIC_KEY_PATH"
+          exit 1
+        fi
+        echo "SSH key validation passed"
+  
+  postdeploy:
+    windows:
+      shell: pwsh
+      run: |
+        Write-Host "Post-deployment setup for GLM-4.5 Air training cluster"
+        # Display connection information
+        Write-Host "Deployment completed successfully!"
+        Write-Host "Next steps:"
+        Write-Host "1. Wait for VM extensions to complete (10-15 minutes)"
+        Write-Host "2. Connect to VMs using the provided SSH commands"
+        Write-Host "3. Run the LLaMA-Factory setup script"
+        Write-Host "4. Start the GRPO training process"
+    posix:
+      shell: sh
+      run: |
+        echo "Post-deployment setup for GLM-4.5 Air training cluster"
+        echo "Deployment completed successfully!"
+        echo "Next steps:"
+        echo "1. Wait for VM extensions to complete (10-15 minutes)"
+        echo "2. Connect to VMs using the provided SSH commands"
+        echo "3. Run the LLaMA-Factory setup script"
+        echo "4. Start the GRPO training process"

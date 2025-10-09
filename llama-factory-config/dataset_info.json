@@ -1,0 +1,48 @@
+{
+  "custom_code_reasoning": {
+    "file_name": "custom_code_reasoning.json",
+    "formatting": "alpaca",
+    "columns": {
+      "prompt": "instruction",
+      "query": "input", 
+      "response": "output",
+      "history": "history"
+    },
+    "tags": {
+      "role_tag": "role",
+      "content_tag": "content",
+      "user_tag": "user",
+      "assistant_tag": "assistant"
+    }
+  },
+  "math_code_reasoning": {
+    "file_name": "math_code_reasoning.json",
+    "formatting": "alpaca",
+    "columns": {
+      "prompt": "instruction",
+      "query": "input",
+      "response": "output",
+      "history": "history"
+    }
+  },
+  "humaneval_reasoning": {
+    "file_name": "humaneval_reasoning.json", 
+    "formatting": "alpaca",
+    "columns": {
+      "prompt": "instruction",
+      "query": "input",
+      "response": "output",
+      "history": "history"
+    }
+  },
+  "gsm8k_code": {
+    "file_name": "gsm8k_code.json",
+    "formatting": "alpaca", 
+    "columns": {
+      "prompt": "instruction",
+      "query": "input",
+      "response": "output",
+      "history": "history"
+    }
+  }
+}

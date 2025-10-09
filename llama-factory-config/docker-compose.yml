@@ -1,0 +1,40 @@
+services:
+  glm45-training:
+    build:
+      context: .
+      dockerfile: llama-factory-config/Dockerfile
+    image: glm45-training:latest
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    volumes:
+      - ./data:/home/trainer/data
+      - ./llama-factory-config:/home/trainer/config
+      - ./scripts:/home/trainer/scripts
+    environment:
+      - CUDA_VISIBLE_DEVICES=0,1
+      - WORLD_SIZE=10
+      - NPROC_PER_NODE=2
+      - MASTER_ADDR=glm45-node-0
+      - MASTER_PORT=29500
+      - WANDB_PROJECT=glm45-air-grpo
+    networks:
+      - training-network
+    stdin_open: true
+    tty: true
+    command: ["bash"]
+
+networks:
+  training-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
+
+volumes:
+  training-data:
+    driver: local

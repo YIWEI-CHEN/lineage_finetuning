@@ -1,0 +1,148 @@
+# GRPO Training Configuration for GLM-4.5 Air
+# Group Relative Policy Optimization - Reinforcement Learning without Reward Model
+
+# Model Configuration
+model_name_or_path: "THUDM/glm-4-9b-chat"
+template: "glm4"
+finetuning_type: "lora"
+
+# LoRA Configuration
+lora_target: "all"
+lora_rank: 64
+lora_alpha: 16
+lora_dropout: 0.1
+use_rslora: false
+use_dora: false
+
+# Dataset Configuration
+dataset: "custom_code_reasoning"
+cutoff_len: 4096
+max_samples: 50000
+overwrite_cache: true
+preprocessing_num_workers: 8
+
+# GRPO Specific Parameters
+stage: "grpo"
+reward_model_type: "api"  # Use API-based rewards or "full" for custom reward model
+grpo_batch_size: 64
+ppo_buffer_size: 1
+ppo_epochs: 1
+ppo_score_norm: false
+ppo_whiten_rewards: false
+ref_model_adapters: null
+ref_model_quantization_bit: null
+
+# Policy Optimization Parameters
+ppo_logger: "wandb"
+kl_coeff: 0.05            # KL divergence coefficient
+clip_coeff: 0.2           # PPO clipping coefficient  
+vf_coeff: 0.1             # Value function coefficient
+ptx_coeff: 0.05           # Pretraining loss coefficient
+reward_model_adapters: null
+
+# Training Hyperparameters
+num_train_epochs: 3
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 8
+gradient_checkpointing: true
+dataloader_drop_last: true
+dataloader_num_workers: 0
+remove_unused_columns: false
+optim: "adamw_torch"
+learning_rate: 1.0e-5
+lr_scheduler_type: "cosine"
+warmup_steps: 100
+weight_decay: 0.1
+max_grad_norm: 1.0
+
+# Evaluation Configuration
+evaluation_strategy: "steps"
+eval_steps: 500
+per_device_eval_batch_size: 1
+eval_accumulation_steps: null
+predict_with_generate: true
+
+# Logging and Saving
+output_dir: "/data/checkpoints/glm45-grpo"
+logging_dir: "/data/logs"
+logging_steps: 50
+save_strategy: "steps"
+save_steps: 500
+save_total_limit: 3
+load_best_model_at_end: true
+metric_for_best_model: "eval_loss"
+greater_is_better: false
+
+# Distributed Training
+ddp_timeout: 180000000
+ddp_backend: "nccl"
+dataloader_pin_memory: true
+
+# Mixed Precision Training
+bf16: true
+fp16: false
+tf32: true
+
+# Memory Optimization
+max_memory_MB: 80000      # Per GPU memory limit (H100 has ~80GB)
+use_flash_attention_2: true
+low_cpu_mem_usage: true
+
+# Generation Configuration for GRPO
+max_new_tokens: 2048
+temperature: 0.8
+top_p: 0.9
+top_k: 50
+do_sample: true
+repetition_penalty: 1.1
+
+# Monitoring and Reporting
+report_to: ["tensorboard", "wandb"]
+run_name: "glm45-air-grpo-{timestamp}"
+logging_first_step: true
+save_safetensors: true
+
+# Advanced Settings
+include_num_input_tokens_seen: false
+neftune_noise_alpha: null
+packing: false
+neat_packing: false
+
+# Resume Training
+resume_from_checkpoint: null
+ignore_data_skip: false
+
+# Validation
+overwrite_output_dir: true
+should_log: true
+disable_tqdm: false
+
+# Group Relative Optimization Specific
+group_sampling_strategy: "difficulty"  # "random", "difficulty", "similarity"
+group_size: 8                         # Number of samples per comparison group
+relative_stop_token: "</s>"
+normalize_scores: true
+score_scaling: "linear"               # "linear", "sigmoid", "softmax"
+
+# Custom Reward Function (for code generation)
+custom_reward_config:
+  code_execution: true               # Execute generated code for validation
+  syntax_check: true                # Check for syntax errors
+  test_case_passing: true           # Run against test cases if available
+  reasoning_quality: true           # Evaluate reasoning trace quality
+  
+  # Reward weights
+  execution_weight: 0.4
+  syntax_weight: 0.2
+  test_weight: 0.3
+  reasoning_weight: 0.1
+
+# Special handling for GLM-4.5 Air thinking mode
+thinking_mode:
+  enabled: true
+  thinking_token_start: "<|thinking|>"
+  thinking_token_end: "</|thinking|>"
+  max_thinking_length: 2048
+  penalize_thinking_in_output: false
+  reward_thinking_quality: true

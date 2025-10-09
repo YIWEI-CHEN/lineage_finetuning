@@ -1,0 +1,99 @@
+# GLM-4.5 Air Model Configuration for LLaMA-Factory
+
+# Model Information
+model_name: "THUDM/glm-4-9b-chat"  # GLM-4.5 Air model identifier
+model_type: "glm4"
+template: "glm4"
+
+# Model Architecture
+hidden_size: 4096
+num_attention_heads: 32
+num_key_value_heads: 2
+num_hidden_layers: 40
+intermediate_size: 13696
+max_position_embeddings: 131072
+vocab_size: 151936
+
+# Tokenizer Configuration
+tokenizer_name: "THUDM/glm-4-9b-chat"
+trust_remote_code: true
+use_fast_tokenizer: true
+
+# Model Loading
+torch_dtype: "bfloat16"
+device_map: "auto"
+low_cpu_mem_usage: true
+load_in_8bit: false
+load_in_4bit: false
+
+# LoRA Configuration for Parameter-Efficient Fine-tuning
+lora_config:
+  r: 64                    # LoRA rank
+  lora_alpha: 16          # LoRA scaling parameter
+  target_modules:         # Target modules for LoRA
+    - "query_key_value"
+    - "dense"
+    - "dense_h_to_4h"
+    - "dense_4h_to_h"
+  lora_dropout: 0.1
+  bias: "none"
+  task_type: "CAUSAL_LM"
+
+# Model Specific Settings
+use_cache: false           # Disable during training
+pad_token_id: 151329      # GLM-4 specific pad token
+eos_token_id: 151329      # GLM-4 specific EOS token
+bos_token_id: 151331      # GLM-4 specific BOS token
+
+# Generation Configuration (for inference)
+generation_config:
+  max_new_tokens: 2048
+  temperature: 0.8
+  top_p: 0.9
+  do_sample: true
+  repetition_penalty: 1.1
+
+# Special Tokens for GLM-4.5 Air
+special_tokens:
+  thinking_start: "<|thinking|>"
+  thinking_end: "</|thinking|>"
+  observation_start: "<|observation|>"
+  observation_end: "</|observation|>"
+
+# Thinking Mode Configuration
+thinking_mode:
+  enabled: true
+  max_thinking_length: 4096
+  thinking_template: |
+    <|thinking|>
+    {thinking_content}
+    </|thinking|>
+    
+    {response_content}
+  
+# Conversation Template for GLM-4.5 Air
+conversation_template: |
+  <|system|>
+  {system_message}
+  <|user|>
+  {user_message}
+  <|assistant|>
+  {assistant_message}
+
+# Chat Template
+chat_template: |
+  {% for message in messages %}
+    {% if message['role'] == 'system' %}
+      <|system|>
+      {{ message['content'] }}
+    {% elif message['role'] == 'user' %}
+      <|user|>
+      {{ message['content'] }}
+    {% elif message['role'] == 'assistant' %}
+      <|assistant|>
+      {{ message['content'] }}
+    {% endif %}
+  {% endfor %}
+  {% if add_generation_prompt %}
+    <|assistant|>
+  {% endif %}
