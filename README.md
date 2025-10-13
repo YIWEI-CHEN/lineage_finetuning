@@ -18,11 +18,10 @@ lineage_finetuning/
 ├── llama-factory-config/             # LLaMA-Factory configuration
 │   ├── model_configs/               # GLM-4.5 Air model configuration
 │   ├── training_configs/            # GRPO training parameters
-│   ├── dataset_info.json           # Dataset configuration
-│   ├── Dockerfile                  # Training environment container
-│   └── docker-compose.yml          # Container orchestration
+│   └── dataset_info.json           # Dataset configuration
 ├── scripts/                         # Deployment and utility scripts
 │   ├── deploy.sh                   # Azure infrastructure deployment
+│   ├── deploy_distributed_training.sh # Distributed training deployment
 │   ├── setup_llama_factory.sh     # Environment setup
 │   ├── start_training.sh          # Complete training pipeline
 │   ├── download_datasets.sh       # Dataset acquisition

@@ -49,65 +49,26 @@ def get_node_list() -> List[str]:
     nodes_str = os.environ.get('TRAINING_NODES', 'localhost')
     return nodes_str.split(',')
 
-def create_training_command(config: Dict[str, Any], rank: int, world_size: int) -> List[str]:
-    """Create the training command with all parameters"""
+def create_training_command(config_path: str) -> List[str]:
+    """Create the training command using config file (recommended approach)"""
     
-    base_cmd = [
-        sys.executable, "-m", "llamafactory.train",
-        "--stage", "grpo",
-        "--model_name_or_path", config.get('model_name_or_path', 'THUDM/glm-4-9b-chat'),
-        "--dataset", config.get('dataset', 'custom_code_reasoning'),
-        "--template", config.get('template', 'glm4'),
-        "--finetuning_type", config.get('finetuning_type', 'lora'),
-        "--output_dir", config.get('output_dir', '/data/checkpoints/glm45-grpo'),
-        "--overwrite_output_dir", "True",
-        "--per_device_train_batch_size", str(config.get('per_device_train_batch_size', 1)),
-        "--gradient_accumulation_steps", str(config.get('gradient_accumulation_steps', 8)),
-        "--learning_rate", str(config.get('learning_rate', 1e-5)),
-        "--num_train_epochs", str(config.get('num_train_epochs', 3)),
-        "--logging_steps", str(config.get('logging_steps', 50)),
-        "--save_steps", str(config.get('save_steps', 500)),
-        "--warmup_steps", str(config.get('warmup_steps', 100)),
-        "--lora_target", config.get('lora_target', 'all'),
-        "--lora_rank", str(config.get('lora_rank', 64)),
-        "--lora_alpha", str(config.get('lora_alpha', 16)),
-        "--lora_dropout", str(config.get('lora_dropout', 0.1)),
-        "--grpo_batch_size", str(config.get('grpo_batch_size', 64)),
-        "--max_new_tokens", str(config.get('max_new_tokens', 2048)),
-        "--cutoff_len", str(config.get('cutoff_len', 4096)),
-        "--bf16", "True",
-        "--gradient_checkpointing", "True",
-        "--ddp_timeout", str(config.get('ddp_timeout', 180000000)),
-        "--dataloader_pin_memory", "True",
-        "--remove_unused_columns", "False",
-        "--report_to", "tensorboard",
-        "--logging_dir", config.get('logging_dir', '/data/logs'),
-        "--plot_loss", "True"
+    # Use the recommended llamafactory-cli with config file approach
+    cmd = [
+        "llamafactory-cli", "train", config_path
     ]
     
-    # Add GRPO specific parameters
-    if config.get('ppo_buffer_size'):
-        base_cmd.extend(["--ppo_buffer_size", str(config['ppo_buffer_size'])])
-    if config.get('ppo_epochs'):
-        base_cmd.extend(["--ppo_epochs", str(config['ppo_epochs'])])
-    if config.get('kl_coeff'):
-        base_cmd.extend(["--kl_coeff", str(config['kl_coeff'])])
-    if config.get('clip_coeff'):
-        base_cmd.extend(["--clip_coeff", str(config['clip_coeff'])])
-    
-    return base_cmd
+    return cmd
 
 def launch_distributed_training(args):
-    """Launch distributed training across multiple nodes"""
+    """Launch distributed training using LLaMA-Factory's recommended approach"""
     
     print("=== GLM-4.5 Air Distributed GRPO Training ===")
     
-    # Load configuration
+    # Configuration path
     config_path = args.config or "/workspaces/lineage_finetuning/llama-factory-config/training_configs/grpo_config.yaml"
-    config = load_config(config_path)
     
-    # Get training environment setup
-    nodes = get_node_list()
+    # Get training environment setup from args or environment
+    nodes = args.nodes.split(',') if args.nodes else get_node_list()
     world_size = len(nodes) * 2  # 2 GPUs per node
     master_addr = nodes[0]
     master_port = args.master_port or 29500
@@ -118,86 +79,92 @@ def launch_distributed_training(args):
     print(f"  Master: {master_addr}:{master_port}")
     print(f"  Config: {config_path}")
     
-    # Setup environment for current node
+    # Get current node information
     current_node = os.environ.get('HOSTNAME', 'localhost')
-    node_rank = nodes.index(current_node) if current_node in nodes else 0
-    
-    # Launch training processes for this node
-    processes = []
-    
-    for local_rank in range(2):  # 2 GPUs per node
-        global_rank = node_rank * 2 + local_rank
-        
-        # Setup environment
-        setup_distributed_environment(global_rank, world_size, master_addr, master_port)
-        
-        # Create training command
-        cmd = create_training_command(config, global_rank, world_size)
-        
-        print(f"Starting training process for rank {global_rank} (local rank {local_rank})")
-        print(f"Command: {' '.join(cmd)}")
-        
-        # Start process
-        process = subprocess.Popen(
-            cmd,
-            cwd="/data/training/LLaMA-Factory",
-            env=os.environ.copy()
-        )
-        processes.append(process)
-        
-        # Small delay between process starts
-        time.sleep(2)
-    
-    # Wait for all processes to complete
-    print("Waiting for training processes to complete...")
-    
     try:
-        for i, process in enumerate(processes):
-            return_code = process.wait()
-            if return_code != 0:
-                print(f"Process {i} failed with return code {return_code}")
-            else:
-                print(f"Process {i} completed successfully")
-                
+        node_rank = nodes.index(current_node)
+    except ValueError:
+        print(f"Warning: Current node {current_node} not found in node list. Using rank 0.")
+        node_rank = 0
+    
+    # Set up environment variables for distributed training
+    # LLaMA-Factory uses these environment variables for coordination
+    env = os.environ.copy()
+    env.update({
+        'FORCE_TORCHRUN': '1',  # Enable distributed training
+        'NNODES': str(len(nodes)),
+        'NODE_RANK': str(node_rank),
+        'NPROC_PER_NODE': '2',  # 2 GPUs per node
+        'MASTER_ADDR': master_addr,
+        'MASTER_PORT': str(master_port),
+        'CUDA_VISIBLE_DEVICES': '0,1',
+        'NCCL_DEBUG': 'INFO',
+        'NCCL_SOCKET_IFNAME': 'eth0'
+    })
+    
+    # Create training command
+    cmd = create_training_command(config_path)
+    
+    print(f"Starting distributed training on node {node_rank}...")
+    print(f"Command: {' '.join(cmd)}")
+    print(f"Environment variables: NNODES={env['NNODES']}, NODE_RANK={env['NODE_RANK']}, MASTER_ADDR={env['MASTER_ADDR']}")
+    
+    # Start training process
+    try:
+        process = subprocess.run(
+            cmd,
+            env=env,
+            cwd="/workspaces/lineage_finetuning"
+        )
+        
+        if process.returncode == 0:
+            print("Training completed successfully!")
+        else:
+            print(f"Training failed with return code {process.returncode}")
+            
     except KeyboardInterrupt:
         print("Training interrupted by user")
-        for process in processes:
-            process.terminate()
         sys.exit(1)
-    
-    print("Distributed training completed!")
+    except Exception as e:
+        print(f"Training failed with error: {e}")
+        sys.exit(1)
 
 def launch_single_node_training(args):
     """Launch single-node training for testing"""
     
     print("=== Single Node GRPO Training ===")
     
-    # Load configuration
+    # Configuration path
     config_path = args.config or "/workspaces/lineage_finetuning/llama-factory-config/training_configs/grpo_config.yaml"
-    config = load_config(config_path)
     
-    # Simple single-node setup
-    os.environ['CUDA_VISIBLE_DEVICES'] = '0,1'
+    # Set up environment for single node training
+    env = os.environ.copy()
+    env.update({
+        'CUDA_VISIBLE_DEVICES': '0,1'
+    })
     
     # Create training command
-    cmd = [
-        sys.executable, "-m", "llamafactory.train",
-        "--config_file", config_path
-    ]
+    cmd = create_training_command(config_path)
     
     print(f"Starting single-node training...")
     print(f"Command: {' '.join(cmd)}")
     
     # Start training
-    process = subprocess.run(
-        cmd,
-        cwd="/data/training/LLaMA-Factory"
-    )
-    
-    if process.returncode == 0:
-        print("Training completed successfully!")
-    else:
-        print(f"Training failed with return code {process.returncode}")
+    try:
+        process = subprocess.run(
+            cmd,
+            env=env,
+            cwd="/workspaces/lineage_finetuning"
+        )
+        
+        if process.returncode == 0:
+            print("Training completed successfully!")
+        else:
+            print(f"Training failed with return code {process.returncode}")
+            
+    except Exception as e:
+        print(f"Training failed with error: {e}")
+        sys.exit(1)
 
 def main():
     parser = argparse.ArgumentParser(description="GLM-4.5 Air GRPO Distributed Training Launcher")
