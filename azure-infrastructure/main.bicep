@@ -1,10 +1,13 @@
 targetScope = 'subscription'
 
 @description('The name of the resource group for the GLM-4.5 Air training infrastructure')
-param resourceGroupName string = 'rg-glm45-training'
+param resourceGroupName string
 
 @description('The Azure region for deployment')
-param location string = 'East US'
+param location string = 'East US 2'
+
+@description('Azure Machine Learning workspace name')
+param amlWorkspaceName string
 
 @description('Environment name (dev, staging, prod)')
 param environmentName string = 'dev'
@@ -13,63 +16,44 @@ param environmentName string = 'dev'
 param computeInstanceCount int = 5
 
 @description('VM size for H100 GPU instances')
-param vmSize string = 'Standard_ND96amsr_A100_v4'
-
-@description('Admin username for VMs')
-param adminUsername string = 'azureuser'
+param vmSize string = 'Standard_NC80adis_H100_v5'
 
 @description('SSH public key for VM access')
 param sshPublicKey string
 
-// Create resource group
-resource resourceGroup 'Microsoft.Resources/resourceGroups@2022-09-01' = {
+@description('Virtual network name for compute instances')
+param vnetName string
+
+@description('Subnet name for compute instances')
+param subnetName string
+
+@description('Resource group containing the virtual network')
+param vnetResourceGroup string
+
+// Create resource group (reference existing)
+resource resourceGroup 'Microsoft.Resources/resourceGroups@2022-09-01' existing = {
   name: resourceGroupName
-  location: location
-  tags: {
-    Environment: environmentName
-    Project: 'GLM-4.5-Air-Training'
-    Purpose: 'GRPO-Fine-tuning'
-  }
 }
 
-// Deploy networking module
-module networking 'modules/networking.bicep' = {
+// Deploy Azure ML compute instances
+module amlCompute 'modules/aml-compute.bicep' = {
   scope: resourceGroup
-  name: 'networking-deployment'
+  name: 'aml-compute-deployment'
   params: {
     location: location
     environmentName: environmentName
-  }
-}
-
-// Deploy storage module
-module storage 'modules/storage.bicep' = {
-  scope: resourceGroup
-  name: 'storage-deployment'
-  params: {
-    location: location
-    environmentName: environmentName
-  }
-}
-
-// Deploy compute instances
-module compute 'modules/compute.bicep' = {
-  scope: resourceGroup
-  name: 'compute-deployment'
-  params: {
-    location: location
-    environmentName: environmentName
+    workspaceName: amlWorkspaceName
     instanceCount: computeInstanceCount
     vmSize: vmSize
-    adminUsername: adminUsername
     sshPublicKey: sshPublicKey
-    subnetId: networking.outputs.computeSubnetId
+    vnetName: vnetName
+    subnetName: subnetName
+    vnetResourceGroup: vnetResourceGroup
   }
 }
 
 // Outputs
 output resourceGroupName string = resourceGroup.name
-output vnetId string = networking.outputs.vnetId
-output storageAccountName string = storage.outputs.storageAccountName
-output computeInstanceIPs array = compute.outputs.privateIPs
-output loadBalancerIP string = compute.outputs.loadBalancerPublicIP
+output amlWorkspaceName string = amlWorkspaceName
+output computeInstanceNames array = amlCompute.outputs.computeInstanceNames
+output computeInstanceIds array = amlCompute.outputs.computeInstanceIds

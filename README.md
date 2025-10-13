@@ -2,7 +2,7 @@
 
 ## Overview
 
-This project implements fine-tuning of GLM-4.5 Air using Group Relative Policy Optimization (GRPO) for code generation tasks with reasoning traces. The complete setup includes Azure H100 infrastructure, LLaMA-Factory integration, and distributed training coordination.
+This project implements fine-tuning of GLM-4.5 Air using Group Relative Policy Optimization (GRPO) for code generation tasks with reasoning traces. The complete setup uses **Azure Machine Learning Compute Instances** with H100 GPUs for distributed training.
 
 ## Project Structure
 
@@ -40,59 +40,86 @@ lineage_finetuning/
 
 ### 1. Prerequisites
 
-- Azure subscription with H100 GPU quota
-- Azure CLI and Azure Developer CLI (azd) installed
+- Access to Azure subscription with H100 GPU quota
+- Azure Machine Learning workspace already created
+- Azure CLI and Azure ML CLI extension installed
 - SSH key pair generated
 - Git and basic development tools
 
 ### 2. Environment Setup
 
 ```bash
+# Set your Azure subscription
+az login
+az account set --subscription "<your-subscription-id>"
+
+# Install Azure ML extension
+az extension add -n ml
+
 # Clone the repository
-git clone <repository-url>
+git clone https://github.com/YIWEI-CHEN/lineage_finetuning.git
 cd lineage_finetuning
 
-# Copy environment template and configure
+# Copy environment template and configure with YOUR values
 cp azure-infrastructure/.env.template azure-infrastructure/.env
-# Edit .env with your specific values
+
+# Edit .env file with your specific Azure details:
+# - AZURE_SUBSCRIPTION_ID
+# - AZURE_RESOURCE_GROUP
+# - AML_WORKSPACE_NAME
+# - AZURE_LOCATION
+# - SSH_PUBLIC_KEY_PATH
 
 # Generate SSH key if needed
 ssh-keygen -t rsa -b 4096 -C "your-email@example.com"
 ```
 
-### 3. Azure Infrastructure Deployment
+### 3. Deploy Azure ML Compute Instances
 
 ```bash
 # Navigate to infrastructure directory
 cd azure-infrastructure
 
-# Deploy using Azure Developer CLI
-./scripts/deploy.sh
+# Deploy using deployment script
+../scripts/deploy.sh
 
-# Wait for deployment to complete (15-20 minutes)
+# Wait for deployment to complete (10-15 minutes)
 ```
 
-### 4. Training Setup and Execution
+### 4. Access and Setup Training Environment
 
 ```bash
-# SSH to the first compute instance (master node)
-ssh azureuser@<FIRST_VM_PUBLIC_IP>
+# Option 1: Access via Azure ML Studio (Recommended)
+# Visit: https://ml.azure.com
+# Navigate to: Workspace → Compute → Compute instances
+# Click on: glm45-h100-dev-0 → Applications → VS Code/Terminal
 
-# Download and setup the project
-git clone <repository-url>
+# Option 2: SSH Access
+# Get SSH details from Azure ML Studio or CLI
+ssh azureuser@<compute-instance-address> -p <port>
+
+# Full sudo access enabled (no password required)
+# Switch to root if needed: sudo -i
+
+# Clone repository on compute instance
+git clone https://github.com/YIWEI-CHEN/lineage_finetuning.git
 cd lineage_finetuning
 
-# Run complete training pipeline
+# Run setup script
+./scripts/setup_llama_factory.sh
+
+# Start distributed training
 ./scripts/start_training.sh
 ```
 
 ## Key Features
 
 ### Infrastructure
-- **5 Azure compute instances** with 2 H100 GPUs each (10 H100s total)
-- **High-performance networking** for distributed training
-- **Premium storage** for datasets and checkpoints
-- **Automated deployment** with Azure Developer CLI
+- **5 Azure ML compute instances** with 2 H100 GPUs each (10 H100s total)
+- **VM Size**: Standard_NC80adis_H100_v5 (80 vCPUs, ~640GB RAM per instance)
+- **Fully managed environment** with pre-installed ML frameworks
+- **Integrated security** and network isolation
+- **Auto-shutdown capability** for cost optimization
 
 ### Model Configuration
 - **GLM-4.5 Air** (THUDM/glm-4-9b-chat) with thinking mode
@@ -117,10 +144,15 @@ cd lineage_finetuning
 ### Access Training Progress
 
 ```bash
-# TensorBoard (replace with actual IP)
-http://<MASTER_NODE_IP>:6006
+# Azure ML Studio (Recommended)
+https://ml.azure.com
+# Navigate to your workspace → Compute instances → Select instance
 
-# Training logs
+# TensorBoard (via Azure ML Studio)
+# In compute instance: Applications → TensorBoard
+
+# Or via SSH
+ssh azureuser@<compute-instance-address> -p <port>
 tail -f /data/logs/*.log
 
 # System monitoring
@@ -138,26 +170,41 @@ tail -f /data/logs/*.log
 
 # Generate comprehensive report
 ./scripts/monitoring/training_monitor.py --action report
+
+# List compute instances (replace with your resource group and workspace)
+az ml compute list -g <your-resource-group> -w <your-aml-workspace> --query "[?contains(name, 'glm45')]" -o table
 ```
 
 ## Cost Management
 
 ### Estimated Costs
-- **H100 instances**: ~$3-4 per GPU hour
+- **Standard_NC80adis_H100_v5**: ~$4-5 per instance hour
+- **5 instances**: ~$20-25 per hour
 - **Training duration**: 3-7 days typical
-- **Total estimated cost**: $2,100-3,000 per week
+- **Estimated weekly cost**: ~$3,360-4,200
 
 ### Cost Optimization
 ```bash
-# Stop training (preserves checkpoints)
-# SSH to master node and stop training processes
+# Stop instances when not training (IMPORTANT!)
+az ml compute stop -n <instance-name> -g <your-resource-group> -w <your-aml-workspace>
 
-# Deallocate VMs when not training
-az vm deallocate --resource-group <resource-group> --name <vm-name>
+# Stop all GLM instances (adjust pattern as needed)
+for i in {0..4}; do
+  az ml compute stop -n "glm45-h100-dev-$i" -g <your-resource-group> -w <your-aml-workspace>
+done
 
-# Complete resource cleanup
-cd azure-infrastructure && azd down
+# Start instances for training
+az ml compute start -n <instance-name> -g <your-resource-group> -w <your-aml-workspace>
+
+# Delete instances when project complete
+az ml compute delete -n <instance-name> -g <your-resource-group> -w <your-aml-workspace> -y
+
+# Configure auto-shutdown in Azure ML Studio
+# Compute → Instance → Settings → Idle shutdown (e.g., 30 minutes)
 ```
+
+### Additional Resources
+See [AML_DEPLOYMENT_GUIDE.md](azure-infrastructure/AML_DEPLOYMENT_GUIDE.md) for detailed Azure ML compute instance management.
 
 ## Advanced Configuration
 

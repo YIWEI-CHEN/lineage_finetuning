@@ -1,11 +1,13 @@
 #!/bin/bash
 
 # GLM-4.5 Air Training Infrastructure Deployment Script
-# Uses Azure Developer CLI (azd) for deployment
+# Uses Azure Developer CLI (azd) for deployment to Azure ML workspace
 
 set -e
 
 echo "=== GLM-4.5 Air Training Infrastructure Deployment ==="
+echo "Target: Azure Machine Learning Workspace"
+echo ""
 
 # Check prerequisites
 echo "Checking prerequisites..."
@@ -70,19 +72,30 @@ fi
 
 # Set environment variables for azd
 azd env set SSH_PUBLIC_KEY "$SSH_PUBLIC_KEY"
-azd env set AZURE_LOCATION "${AZURE_LOCATION:-East US}"
+azd env set AZURE_SUBSCRIPTION_ID "${AZURE_SUBSCRIPTION_ID}"
+azd env set AZURE_RESOURCE_GROUP "${AZURE_RESOURCE_GROUP}"
+azd env set AZURE_LOCATION "${AZURE_LOCATION:-East US 2}"
 azd env set AZURE_ENV_NAME "${AZURE_ENV_NAME:-dev}"
+azd env set AML_WORKSPACE_NAME "${AML_WORKSPACE_NAME}"
+azd env set VM_SIZE "${VM_SIZE:-Standard_NC80adis_H100_v5}"
+azd env set VNET_NAME "${VNET_NAME}"
+azd env set SUBNET_NAME "${SUBNET_NAME}"
+azd env set VNET_RESOURCE_GROUP "${VNET_RESOURCE_GROUP}"
 
 # Deploy infrastructure
-echo "Deploying Azure infrastructure for GLM-4.5 Air training..."
-echo "This may take 15-20 minutes to complete..."
+echo "Deploying Azure ML compute instances for GLM-4.5 Air training..."
+echo "Resource Group: ${AZURE_RESOURCE_GROUP}"
+echo "AML Workspace: ${AML_WORKSPACE_NAME}"
+echo "This will create 5 H100 compute instances in the AML workspace..."
+echo "This may take 10-15 minutes to complete..."
 
 azd provision
 
 # Get deployment outputs
 echo "Retrieving deployment information..."
-RESOURCE_GROUP=$(azd env get-values | grep AZURE_RESOURCE_GROUP_NAME | cut -d'=' -f2 | tr -d '"')
-SUBSCRIPTION_ID=$(az account show --query id -o tsv)
+RESOURCE_GROUP="${AZURE_RESOURCE_GROUP}"
+SUBSCRIPTION_ID="${AZURE_SUBSCRIPTION_ID}"
+AML_WORKSPACE="${AML_WORKSPACE_NAME}"
 
 # Display connection information
 echo ""
@@ -90,27 +103,28 @@ echo "=== Deployment Completed Successfully ==="
 echo ""
 echo "Resource Group: $RESOURCE_GROUP"
 echo "Subscription ID: $SUBSCRIPTION_ID"
+echo "AML Workspace: $AML_WORKSPACE"
 echo ""
 
-# Get VM information
-echo "Compute instances:"
-az vm list -g "$RESOURCE_GROUP" --query "[].{Name:name, Size:hardwareProfile.vmSize, State:powerState}" -o table
-
-echo ""
-echo "Private IP addresses:"
-az vm list-ip-addresses -g "$RESOURCE_GROUP" --query "[].{Name:virtualMachine.name, PrivateIP:virtualMachine.network.privateIpAddresses[0]}" -o table
+# Get compute instance information
+echo "Azure ML Compute Instances:"
+az ml compute list -g "$RESOURCE_GROUP" -w "$AML_WORKSPACE" --query "[?contains(name, 'glm45')].{Name:name, VMSize:properties.vmSize, State:properties.state}" -o table
 
 echo ""
 echo "=== Next Steps ==="
-echo "1. Wait 10-15 minutes for VM extensions to complete setup"
-echo "2. Connect to the first VM as the master node:"
-echo "   ssh $ADMIN_USERNAME@<FIRST_VM_PUBLIC_IP>"
-echo "3. Run the LLaMA-Factory setup script:"
+echo "1. Wait 5-10 minutes for compute instances to be fully provisioned"
+echo "2. Access compute instances through Azure ML Studio:"
+echo "   https://ml.azure.com"
+echo "3. Connect via SSH or Jupyter/VSCode from Azure ML Studio"
+echo "4. Clone this repository on the compute instances"
+echo "5. Run the training setup script:"
 echo "   ./scripts/setup_llama_factory.sh"
-echo "4. Start distributed training:"
+echo "6. Start distributed training:"
 echo "   ./scripts/start_training.sh"
 echo ""
-echo "Monitor training progress at: http://<FIRST_VM_PUBLIC_IP>:6006 (TensorBoard)"
+echo "To manage compute instances:"
+echo "az ml compute list -g $RESOURCE_GROUP -w $AML_WORKSPACE"
+echo "az ml compute stop --name <instance-name> -g $RESOURCE_GROUP -w $AML_WORKSPACE"
 echo ""
 echo "To clean up resources when done:"
-echo "azd down"
+echo "az ml compute delete --name <instance-name> -g $RESOURCE_GROUP -w $AML_WORKSPACE"

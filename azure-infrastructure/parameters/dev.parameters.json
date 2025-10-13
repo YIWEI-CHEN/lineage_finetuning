@@ -3,25 +3,34 @@
   "contentVersion": "1.0.0.0",
   "parameters": {
     "resourceGroupName": {
-      "value": "rg-glm45-training-dev"
+      "value": "${AZURE_RESOURCE_GROUP}"
     },
     "location": {
-      "value": "East US"
+      "value": "${AZURE_LOCATION}"
+    },
+    "amlWorkspaceName": {
+      "value": "${AML_WORKSPACE_NAME}"
     },
     "environmentName": {
-      "value": "dev"
+      "value": "${AZURE_ENV_NAME}"
     },
     "computeInstanceCount": {
       "value": 5
     },
     "vmSize": {
-      "value": "Standard_ND96amsr_A100_v4"
-    },
-    "adminUsername": {
-      "value": "azureuser"
+      "value": "${VM_SIZE}"
     },
     "sshPublicKey": {
       "value": "${SSH_PUBLIC_KEY}"
+    },
+    "vnetName": {
+      "value": "${VNET_NAME}"
+    },
+    "subnetName": {
+      "value": "${SUBNET_NAME}"
+    },
+    "vnetResourceGroup": {
+      "value": "${VNET_RESOURCE_GROUP}"
     }
   }
 }

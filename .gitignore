@@ -1,0 +1,63 @@
+# Environment files with sensitive data
+.env
+*.env
+!.env.template
+
+# Azure credentials
+*.pem
+*.key
+id_rsa*
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual environments
+venv/
+ENV/
+env/
+.venv
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Model checkpoints and outputs
+checkpoints/
+outputs/
+wandb/
+mlruns/
+
+# Azure
+.azure/
+*.tfstate
+*.tfstate.backup
